@@ -1,17 +1,5 @@
 const { ListNode, DoublyLinkedList } = require('../structures/doublyLinkedList');
-
-/**
- * Format a percentage rate rounded to 2 decimal places, returning 0 when total is 0.
- * @param {number} count
- * @param {number} total
- * @returns {number}
- */
-function calculateRate(count, total) {
-  if (total === 0) {
-    return 0;
-  }
-  return Number(((count / total) * 100).toFixed(2));
-}
+const { validateCapacity, validateKey, buildStats } = require('../utils/cacheHelpers');
 
 /**
  * Least Recently Used (LRU) cache backed by a Map and DoublyLinkedList for O(1) access/eviction.
@@ -22,9 +10,7 @@ class LRUCache {
    * @param {number} capacity - Maximum number of keys held by the cache.
    */
   constructor(capacity) {
-    if (!Number.isInteger(capacity) || capacity <= 0) {
-      throw new RangeError('Capacity must be a positive integer');
-    }
+    validateCapacity(capacity);
 
     this.capacity = capacity;
     this.map = new Map();
@@ -40,9 +26,7 @@ class LRUCache {
    * @returns {{ key: *, status: 'HIT'|'MISS', evicted: *|null, cacheState: Array<*> }}
    */
   access(key) {
-    if (key === null || key === undefined) {
-      throw new TypeError('Cache key must not be null or undefined');
-    }
+    validateKey(key);
 
     if (this.map.has(key)) {
       this.hits += 1;
@@ -92,15 +76,7 @@ class LRUCache {
    * @returns {{ hits: number, misses: number, evictions: number, totalRequests: number, hitRate: number, missRate: number }}
    */
   getStats() {
-    const totalRequests = this.hits + this.misses;
-    return {
-      hits: this.hits,
-      misses: this.misses,
-      evictions: this.evictions,
-      totalRequests,
-      hitRate: calculateRate(this.hits, totalRequests),
-      missRate: calculateRate(this.misses, totalRequests),
-    };
+    return buildStats(this.hits, this.misses, this.evictions);
   }
 
   /**

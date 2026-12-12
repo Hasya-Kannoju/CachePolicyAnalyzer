@@ -17,7 +17,6 @@
     ],
     "testPathIgnorePatterns": [
       "[/\\\\]node_modules[/\\\\]",
-      "fifo\\.test\\.js$",
       "lfu\\.test\\.js$"
     ]
   },
