@@ -1,17 +1,5 @@
 const { ListNode, DoublyLinkedList } = require('../structures/doublyLinkedList');
-
-/**
- * Format a percentage rate rounded to 2 decimal places, returning 0 when total is 0.
- * @param {number} count
- * @param {number} total
- * @returns {number}
- */
-function calculateRate(count, total) {
-  if (total === 0) {
-    return 0;
-  }
-  return Number(((count / total) * 100).toFixed(2));
-}
+const { validateCapacity, validateKey, buildStats } = require('../utils/cacheHelpers');
 
 /**
  * Least Recently Used (LRU) cache backed by a Map and DoublyLinkedList for O(1) access/eviction.
@@ -20,13 +8,14 @@ class LRUCache {
   /**
    * Create an LRUCache with a positive integer capacity.
    * @param {number} capacity - Maximum number of keys held by the cache.
+   * @param {{ recordState?: boolean }} [options] - Optional behavior flags.
    */
-  constructor(capacity) {
-    if (!Number.isInteger(capacity) || capacity <= 0) {
-      throw new RangeError('Capacity must be a positive integer');
-    }
+  constructor(capacity, options = {}) {
+    validateCapacity(capacity);
+    const { recordState = true } = options ?? {};
 
     this.capacity = capacity;
+    this.recordState = Boolean(recordState);
     this.map = new Map();
     this.list = new DoublyLinkedList();
     this.hits = 0;
@@ -40,9 +29,7 @@ class LRUCache {
    * @returns {{ key: *, status: 'HIT'|'MISS', evicted: *|null, cacheState: Array<*> }}
    */
   access(key) {
-    if (key === null || key === undefined) {
-      throw new TypeError('Cache key must not be null or undefined');
-    }
+    validateKey(key);
 
     if (this.map.has(key)) {
       this.hits += 1;
@@ -51,7 +38,7 @@ class LRUCache {
         key,
         status: 'HIT',
         evicted: null,
-        cacheState: this.getCacheState(),
+        cacheState: this.recordState ? this.getCacheState() : null,
       };
     }
 
@@ -75,7 +62,7 @@ class LRUCache {
       key,
       status: 'MISS',
       evicted,
-      cacheState: this.getCacheState(),
+      cacheState: this.recordState ? this.getCacheState() : null,
     };
   }
 
@@ -92,15 +79,7 @@ class LRUCache {
    * @returns {{ hits: number, misses: number, evictions: number, totalRequests: number, hitRate: number, missRate: number }}
    */
   getStats() {
-    const totalRequests = this.hits + this.misses;
-    return {
-      hits: this.hits,
-      misses: this.misses,
-      evictions: this.evictions,
-      totalRequests,
-      hitRate: calculateRate(this.hits, totalRequests),
-      missRate: calculateRate(this.misses, totalRequests),
-    };
+    return buildStats(this.hits, this.misses, this.evictions);
   }
 
   /**
