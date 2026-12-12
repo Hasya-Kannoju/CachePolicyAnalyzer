@@ -5,9 +5,23 @@ const SIMULATION_LIMITS = Object.freeze({
   MAX_PRODUCTS: 10000,
   MAX_REQUESTS: 100000,
   MAX_STEPS_REQUESTS: 1000,
+  MAX_BENCHMARK_CAPACITIES: 10,
 });
+
+const BENCHMARK_DEFAULTS = Object.freeze({
+  CAPACITIES: Object.freeze([10, 50, 100]),
+  REQUESTS: 10000,
+  PRODUCTS: 500,
+  SEED: 42,
+});
+
+const BENCHMARK_WORKLOADS = Object.freeze(['zipfian', 'recencyBiased']);
+const BENCHMARK_POLICIES = Object.freeze(['LRU', 'LFU', 'FIFO']);
 
 module.exports = {
   DEFAULT_PORT,
   SIMULATION_LIMITS,
+  BENCHMARK_DEFAULTS,
+  BENCHMARK_WORKLOADS,
+  BENCHMARK_POLICIES,
 };

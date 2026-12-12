@@ -1,13 +1,34 @@
-const { runSimulation } = require('../../../algorithms/src');
-const { uniform, zipfian, recencyBiased } = require('../../../algorithms/workloads');
-const { SIMULATION_LIMITS } = require('../config/constants');
+const simulator = require('../../../algorithms/src');
+const workloads = require('../../../algorithms/workloads');
+const {
+  SIMULATION_LIMITS,
+  BENCHMARK_DEFAULTS,
+  BENCHMARK_WORKLOADS,
+  BENCHMARK_POLICIES,
+} = require('../config/constants');
 const { ValidationError } = require('../middleware/errorHandler');
 
-const WORKLOAD_GENERATORS = Object.freeze({
-  uniform,
-  zipfian,
-  recencyBiased,
-});
+const SUPPORTED_WORKLOADS = new Set(['uniform', 'zipfian', 'recencyBiased']);
+
+/**
+ * Validate a positive integer field with an optional inclusive upper bound.
+ * @param {*} value
+ * @param {string} fieldName
+ * @param {number} [maxValue]
+ * @returns {number}
+ */
+function validatePositiveIntegerField(value, fieldName, maxValue) {
+  if (value === undefined) {
+    throw new ValidationError(`${fieldName} is required`);
+  }
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new ValidationError(`${fieldName} must be a positive integer`);
+  }
+  if (maxValue !== undefined && value > maxValue) {
+    throw new ValidationError(`${fieldName} must not exceed ${maxValue}`);
+  }
+  return value;
+}
 
 /**
  * Ensure request count stays within global and step-recording safety limits.
@@ -56,33 +77,22 @@ function resolveRequests(body, includeSteps) {
   }
 
   const { type, ...generatorOptions } = workload;
-  if (
-    typeof type !== 'string' ||
-    !Object.prototype.hasOwnProperty.call(WORKLOAD_GENERATORS, type)
-  ) {
+  if (typeof type !== 'string' || !SUPPORTED_WORKLOADS.has(type)) {
     throw new ValidationError('workload.type must be one of: uniform, zipfian, recencyBiased');
   }
 
-  if (workload.requests === undefined) {
-    throw new ValidationError('workload.requests is required');
-  }
-  if (!Number.isInteger(workload.requests) || workload.requests <= 0) {
-    throw new ValidationError('workload.requests must be a positive integer');
-  }
+  validatePositiveIntegerField(workload.requests, 'workload.requests');
   validateRequestCountBounds(workload.requests, includeSteps);
 
   if (workload.products !== undefined) {
-    if (!Number.isInteger(workload.products) || workload.products <= 0) {
-      throw new ValidationError('workload.products must be a positive integer');
-    }
-    if (workload.products > SIMULATION_LIMITS.MAX_PRODUCTS) {
-      throw new ValidationError(
-        `workload.products must not exceed ${SIMULATION_LIMITS.MAX_PRODUCTS}`
-      );
-    }
+    validatePositiveIntegerField(
+      workload.products,
+      'workload.products',
+      SIMULATION_LIMITS.MAX_PRODUCTS
+    );
   }
 
-  return WORKLOAD_GENERATORS[type](generatorOptions);
+  return workloads[type](generatorOptions);
 }
 
 /**
@@ -97,15 +107,7 @@ function executeSimulation(body) {
 
   const { capacity, includeSteps = false, policies } = body;
 
-  if (capacity === undefined) {
-    throw new ValidationError('capacity is required');
-  }
-  if (!Number.isInteger(capacity) || capacity <= 0) {
-    throw new ValidationError('capacity must be a positive integer');
-  }
-  if (capacity > SIMULATION_LIMITS.MAX_CAPACITY) {
-    throw new ValidationError(`capacity must not exceed ${SIMULATION_LIMITS.MAX_CAPACITY}`);
-  }
+  validatePositiveIntegerField(capacity, 'capacity', SIMULATION_LIMITS.MAX_CAPACITY);
 
   if (typeof includeSteps !== 'boolean') {
     throw new ValidationError('includeSteps must be a boolean');
@@ -123,7 +125,92 @@ function executeSimulation(body) {
     simulationOptions.policies = policies;
   }
 
-  return runSimulation(simulationOptions);
+  return simulator.runSimulation(simulationOptions);
 }
 
-module.exports = { executeSimulation };
+/**
+ * Validate and normalize benchmark payload with defaults.
+ * @param {*} rawBody
+ * @returns {{ capacities: Array<number>, requests: number, products: number, seed: number }}
+ */
+function validateBenchmarkOptions(rawBody) {
+  const body = rawBody === undefined ? {} : rawBody;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new ValidationError('Request body must be a JSON object');
+  }
+
+  const {
+    capacities = BENCHMARK_DEFAULTS.CAPACITIES,
+    requests = BENCHMARK_DEFAULTS.REQUESTS,
+    products = BENCHMARK_DEFAULTS.PRODUCTS,
+    seed = BENCHMARK_DEFAULTS.SEED,
+  } = body;
+
+  if (!Array.isArray(capacities)) {
+    throw new ValidationError('capacities must be an array');
+  }
+  if (capacities.length === 0) {
+    throw new ValidationError('capacities must contain at least one capacity');
+  }
+  if (capacities.length > SIMULATION_LIMITS.MAX_BENCHMARK_CAPACITIES) {
+    throw new ValidationError(
+      `capacities must not exceed ${SIMULATION_LIMITS.MAX_BENCHMARK_CAPACITIES} items`
+    );
+  }
+
+  for (const capacity of capacities) {
+    validatePositiveIntegerField(capacity, 'capacity', SIMULATION_LIMITS.MAX_CAPACITY);
+  }
+
+  validatePositiveIntegerField(requests, 'requests', SIMULATION_LIMITS.MAX_REQUESTS);
+  validatePositiveIntegerField(products, 'products', SIMULATION_LIMITS.MAX_PRODUCTS);
+
+  if (!Number.isInteger(seed)) {
+    throw new ValidationError('seed must be an integer');
+  }
+
+  return {
+    capacities,
+    requests,
+    products,
+    seed,
+  };
+}
+
+/**
+ * Benchmark zipfian and recencyBiased workloads across multiple capacities using
+ * one identical deterministic request sequence per workload and all three policies.
+ * @param {Object} [rawBody]
+ * @returns {{ benchmarks: Array<{ workload: string, capacity: number, results: Object, bestByHitRate: Array<string> }> }}
+ */
+function executeBenchmark(rawBody) {
+  const { capacities, requests, products, seed } = validateBenchmarkOptions(rawBody);
+  const benchmarks = [];
+
+  for (const workloadType of BENCHMARK_WORKLOADS) {
+    const sequence = workloads[workloadType]({ requests, products, seed });
+
+    for (const capacity of capacities) {
+      const simulation = executeSimulation({
+        capacity,
+        requests: sequence,
+        policies: BENCHMARK_POLICIES,
+        includeSteps: false,
+      });
+
+      benchmarks.push({
+        workload: workloadType,
+        capacity: simulation.capacity,
+        results: simulation.results,
+        bestByHitRate: simulation.bestByHitRate,
+      });
+    }
+  }
+
+  return { benchmarks };
+}
+
+module.exports = {
+  executeSimulation,
+  executeBenchmark,
+};
