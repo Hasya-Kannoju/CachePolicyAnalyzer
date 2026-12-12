@@ -413,6 +413,55 @@ describe('LRUCache', () => {
       expect(secondAccess.cacheState).toEqual(['A', 'B']);
       expect(secondAccess.cacheState).not.toBe(cache.getCacheState());
     });
+
+    test('skips cacheState snapshot in access() when recordState is false while keeping getCacheState() live', () => {
+      const cache = new LRUCache(2, { recordState: false });
+      expect(cache.recordState).toBe(false);
+
+      expect(cache.access('A')).toEqual({
+        key: 'A',
+        status: 'MISS',
+        evicted: null,
+        cacheState: null,
+      });
+      expect(cache.access('B')).toEqual({
+        key: 'B',
+        status: 'MISS',
+        evicted: null,
+        cacheState: null,
+      });
+      expect(cache.access('A')).toEqual({
+        key: 'A',
+        status: 'HIT',
+        evicted: null,
+        cacheState: null,
+      });
+      expect(cache.access('C')).toEqual({
+        key: 'C',
+        status: 'MISS',
+        evicted: 'B',
+        cacheState: null,
+      });
+
+      expect(cache.getCacheState()).toEqual(['A', 'C']);
+      expect(cache.getStats()).toEqual({
+        hits: 1,
+        misses: 3,
+        evictions: 1,
+        totalRequests: 4,
+        hitRate: 25,
+        missRate: 75,
+      });
+
+      cache.reset();
+      expect(cache.recordState).toBe(false);
+      expect(cache.access('X')).toEqual({
+        key: 'X',
+        status: 'MISS',
+        evicted: null,
+        cacheState: null,
+      });
+    });
   });
 
   describe('getStats()', () => {
@@ -509,8 +558,8 @@ describe('LRUCache', () => {
   });
 
   describe('O(1) performance sanity', () => {
-    test('handles 10,000 accesses efficiently', () => {
-      const cache = new LRUCache(500);
+    test('handles 10,000 accesses efficiently with recordState disabled', () => {
+      const cache = new LRUCache(500, { recordState: false });
       const start = performance.now();
 
       for (let i = 0; i < 10000; i += 1) {

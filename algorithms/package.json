@@ -16,8 +16,7 @@
       "**/*.test.js"
     ],
     "testPathIgnorePatterns": [
-      "[/\\\\]node_modules[/\\\\]",
-      "lfu\\.test\\.js$"
+      "[/\\\\]node_modules[/\\\\]"
     ]
   },
   "devDependencies": {

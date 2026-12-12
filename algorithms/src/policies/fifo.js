@@ -8,11 +8,14 @@ class FIFOCache {
   /**
    * Create a FIFOCache with a positive integer capacity.
    * @param {number} capacity - Maximum number of keys held by the cache.
+   * @param {{ recordState?: boolean }} [options] - Optional behavior flags.
    */
-  constructor(capacity) {
+  constructor(capacity, options = {}) {
     validateCapacity(capacity);
+    const { recordState = true } = options ?? {};
 
     this.capacity = capacity;
+    this.recordState = Boolean(recordState);
     this.map = new Map();
     this.queue = new Queue();
     this.hits = 0;
@@ -35,7 +38,7 @@ class FIFOCache {
         key,
         status: 'HIT',
         evicted: null,
-        cacheState: this.getCacheState(),
+        cacheState: this.recordState ? this.getCacheState() : null,
       };
     }
 
@@ -55,7 +58,7 @@ class FIFOCache {
       key,
       status: 'MISS',
       evicted,
-      cacheState: this.getCacheState(),
+      cacheState: this.recordState ? this.getCacheState() : null,
     };
   }
 
