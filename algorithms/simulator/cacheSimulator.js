@@ -76,26 +76,33 @@ function validateSimulationOptions(options) {
  * @param {boolean} includeSteps
  * @returns {Object}
  */
+
 function simulatePolicy(PolicyClass, capacity, requests, includeSteps) {
   const cache = new PolicyClass(capacity, { recordState: includeSteps });
   const perf = typeof performance !== 'undefined' ? performance : nodePerformance;
 
+  const start = perf.now();
+
   if (includeSteps) {
     const steps = new Array(requests.length);
+
     for (let i = 0; i < requests.length; i += 1) {
       steps[i] = cache.access(requests[i]);
     }
+
+    const executionTimeMs = Math.max(0, perf.now() - start);
+
     return {
       ...cache.getStats(),
-      executionTimeMs: null,
+      executionTimeMs,
       steps,
     };
   }
 
-  const start = perf.now();
   for (let i = 0; i < requests.length; i += 1) {
     cache.access(requests[i]);
   }
+
   const executionTimeMs = Math.max(0, perf.now() - start);
 
   return {
@@ -103,6 +110,7 @@ function simulatePolicy(PolicyClass, capacity, requests, includeSteps) {
     executionTimeMs,
   };
 }
+
 
 /**
  * Determine all policy names tied for the highest hitRate.
@@ -139,7 +147,7 @@ function findBestPoliciesByHitRate(policies, results, totalRequests) {
  * @param {number} options.capacity - Positive integer cache capacity.
  * @param {Array<*>} options.requests - Ordered array of cache keys (never mutated).
  * @param {Array<string>} [options.policies=['LRU','LFU','FIFO']] - Policies to simulate.
- * @param {boolean} [options.includeSteps=false] - Record step-by-step snapshots (sets executionTimeMs to null).
+ * @param {boolean} [options.includeSteps=false] - Record step-by-step snapshots.
  * @returns {{ capacity: number, totalRequests: number, results: Object, bestByHitRate: Array<string> }}
  */
 function runSimulation(options) {
