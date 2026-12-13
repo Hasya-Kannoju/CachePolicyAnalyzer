@@ -101,7 +101,8 @@ describe('runSimulation', () => {
       expect(result.bestByHitRate).toEqual(['LRU', 'LFU', 'FIFO']);
 
       for (const policy of ['LRU', 'LFU', 'FIFO']) {
-        expect(result.results[policy].executionTimeMs).toBeNull();
+        expect(Number.isFinite(result.results[policy].executionTimeMs)).toBe(true);
+        expect(result.results[policy].executionTimeMs).toBeGreaterThanOrEqual(0);
         expect(result.results[policy].steps).toHaveLength(4);
       }
 
@@ -153,7 +154,8 @@ describe('runSimulation', () => {
 
       expect(result.bestByHitRate).toEqual([]);
       for (const policy of ['LRU', 'LFU', 'FIFO']) {
-        expect(result.results[policy].executionTimeMs).toBeNull();
+        expect(Number.isFinite(result.results[policy].executionTimeMs)).toBe(true);
+        expect(result.results[policy].executionTimeMs).toBeGreaterThanOrEqual(0);
         expect(result.results[policy].steps).toEqual([]);
       }
     });
