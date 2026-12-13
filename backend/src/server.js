@@ -5,6 +5,7 @@ require("dotenv").config();
 
 const healthRoutes = require("./routes/healthRoutes");
 const simulationRoutes = require("./routes/simulationRoutes");
+const productRoutes = require("./routes/productRoutes");
 const errorHandler = require("./middleware/errorhandler");
 
 const app = express();
@@ -26,7 +27,7 @@ app.get("/", (req, res) => {
 app.use("/api/health", healthRoutes);
 
 app.use("/api/simulations", simulationRoutes);
-
+app.use("/api/products", productRoutes);
 app.use((req, res) => {
     res.status(404).json({
         success: false,
