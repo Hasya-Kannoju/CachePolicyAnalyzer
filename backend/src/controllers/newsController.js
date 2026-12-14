@@ -34,25 +34,25 @@ const fetchAllNews = async (req, res) => {
 // Search news using keywords
 const searchNewsArticles = async (req, res) => {
     try {
-        const { q } = req.query;
+        const { keyword } = req.query;
 
-        if (!q || !q.trim()) {
+        if (!keyword || !keyword.trim()) {
             return res.status(400).json({
                 success: false,
                 message: "Please provide a search keyword"
             });
         }
 
-        const keyword = q.trim().toLowerCase();
+       const searchTerm = keyword.trim().toLowerCase();
 
-        const result = await cacheService.getOrLoad(
-            `news:search:${keyword}`,
-            async () => searchNews(keyword)
-        );
+       const result = await cacheService.getOrLoad(
+              `news:search:${searchTerm}`,
+              async () => searchNews(searchTerm)
+);
 
         res.status(200).json({
             success: true,
-            searchTerm: q,
+            searchTerm: searchTerm,
             totalResults: result.data.length,
             cacheStatus: result.cacheStatus,
             cacheStats: cacheService.getStats(),

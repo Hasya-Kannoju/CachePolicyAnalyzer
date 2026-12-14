@@ -1,3 +1,4 @@
+
 const express = require("express");
 
 const router = express.Router();
@@ -18,3 +19,4 @@ router.get("/search", searchNewsArticles);
 router.get("/:id", fetchNewsById);
 
 module.exports = router;
+
