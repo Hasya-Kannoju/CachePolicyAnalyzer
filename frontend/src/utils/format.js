@@ -1,0 +1,3 @@
+export const pct = n => `${Number(n || 0).toFixed(2)}%`;
+export const ms = n => `${Number(n || 0).toFixed(3)} ms`;
+export function saveCsv(results, filename='cache-simulation-results.csv') { const rows=[['Policy','Hits','Misses','Hit rate (%)','Miss rate (%)','Evictions','Execution time (ms)'],...Object.entries(results||{}).map(([k,v])=>[k,v.hits,v.misses,v.hitRate,v.missRate,v.evictions,v.executionTimeMs])]; const csv=rows.map(r=>r.map(x=>`"${String(x ?? '').replaceAll('"','""')}"`).join(',')).join('\n'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download=filename; a.click(); URL.revokeObjectURL(a.href); }
