@@ -1,4 +1,36 @@
-import {demoNews} from '../data/demoNews';
-// No article/search endpoints exist in the inspected backend. Replace this adapter when teammates add them.
-export const getArticles=async()=>({articles:demoNews,source:'demo'});
-export const getArticleById=async(id)=>({article:demoNews.find(a=>a.id===id)||null,source:'demo'});
+import { api } from './api';
+
+// Fetch all news articles from the backend
+export const getArticles = async () => {
+  const response = await api.get('/api/news');
+
+  return {
+    articles: response.data.data,
+    source: 'backend',
+    cacheStatus: response.data.cacheStatus,
+  };
+};
+
+// Search news articles by keyword
+export const searchArticles = async (keyword) => {
+  const response = await api.get('/api/news/search', {
+    params: { keyword },
+  });
+
+  return {
+    articles: response.data.data,
+    source: 'backend',
+    cacheStatus: response.data.cacheStatus,
+  };
+};
+
+// Fetch a single article using its ID
+export const getArticleById = async (id) => {
+  const response = await api.get(`/api/news/${id}`);
+
+  return {
+    article: response.data.data,
+    source: 'backend',
+    cacheStatus: response.data.cacheStatus,
+  };
+};
