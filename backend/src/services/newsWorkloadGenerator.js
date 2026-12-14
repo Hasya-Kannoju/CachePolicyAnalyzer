@@ -1,4 +1,5 @@
 const newsArticles = require("../data/newsArticles");
+const { createHttpError } = require("../utils/httpError");
 
 // Generate a random article ID from a list.
 const randomArticle = (articles) => {
@@ -7,17 +8,23 @@ const randomArticle = (articles) => {
 };
 
 // Generate a request sequence for news traffic.
-const generateNewsWorkload = ({
-    scenario = "normal",
-    requestCount = 1000
-} = {}) => {
+const generateNewsWorkload = (options = {}) => {
+    if (!options || typeof options !== "object" || Array.isArray(options)) {
+        throw createHttpError(400, "Workload options must be a plain object.");
+    }
+
+    const {
+        scenario = "normal",
+        requestCount = 1000
+    } = options;
 
     if (!Number.isInteger(requestCount) || requestCount <= 0) {
-        throw new Error("requestCount must be a positive integer.");
+        throw createHttpError(400, "requestCount must be a positive integer.");
     }
 
     if (!["normal", "trending", "breakingNews"].includes(scenario)) {
-        throw new Error(
+        throw createHttpError(
+            400,
             "Invalid scenario. Choose normal, trending, or breakingNews."
         );
     }

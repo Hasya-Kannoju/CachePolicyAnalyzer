@@ -141,57 +141,66 @@ The project uses a modular frontend, backend, and algorithm architecture.
 
 | Component | Technology |
 |---|---|
-| Frontend | [Add actual frontend framework] |
-| Backend | Express.js (Node.js) |
-| Algorithm Implementation | JavaScript |
+| Frontend | React 18, Vite, React Router, Recharts |
+| Backend | Express.js 5 (Node.js), in-memory news store and LRU cache service |
+| Algorithm Implementation | JavaScript (CommonJS) |
+| Testing | Jest (`algorithms`), Node test runner (`backend`), Vitest (`frontend`) |
 | Version Control | Git and GitHub |
+
+### Backend API Endpoints
+
+- `GET /api/health` — API health check.
+- `GET /api/news` — List sample breaking news articles (cached via `CacheService`).
+- `GET /api/news/search?keyword=...` — Keyword search across article title, description, category, and source.
+- `GET /api/news/:id` — Fetch an individual news article by ID.
+- `POST /api/simulations` — Run `LRU`, `LFU`, and `FIFO` simulations over a news `workloadType` (`normalNews`, `trendingNews`, `breakingNewsExplosion`, `multipleBreakingStories`), `scenario` (`normal`, `trending`, `breakingNews`), legacy workloads (`uniform`, `zipfian`, `recencyBiased`), or custom `requests`.
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js
+- Node.js (v18+ recommended; tested on Node 22)
 - npm
 - Git
 
 ### Installation
 
-Clone the repository:
+Clone the repository and install dependencies in `algorithms`, `backend`, and `frontend`:
 
 ```bash
-git clone <YOUR_REPOSITORY_URL>
+git clone https://github.com/Hasya-Kannoju/CachePolicyAnalyzer.git
 cd CachePolicyAnalyzer
 ```
 
-Install the dependencies in the respective frontend and backend directories:
-
 ```bash
-cd backend
-npm install
-```
-
-```bash
-cd frontend
-npm install
+cd algorithms && npm install
+cd ../backend && npm install
+cd ../frontend && npm install
 ```
 
 ### Running the Application
 
-Start the backend using its configured development script:
+Start the backend API server (default `http://localhost:5000`):
 
 ```bash
+cd backend
 npm run dev
 ```
 
-Start the frontend in a separate terminal:
+Start the frontend development server in a separate terminal (default `http://localhost:5173`):
 
 ```bash
+cd frontend
 npm run dev
 ```
 
-Open the local development URL displayed by the frontend development server.
+### Running Tests
 
-*Note: Update directory names and startup commands to match the actual repository structure and package.json scripts.*
+```bash
+cd algorithms && npm test
+cd ../backend && npm test
+cd ../frontend && npm test && npm run build
+```
 
 ## Experimental Methodology
 
