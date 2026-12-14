@@ -37,10 +37,10 @@ function createSimulation({
     const generator = workloads[workloadType];
 
     if (typeof generator !== "function") {
-      throw new Error(
-        "Invalid workloadType. Choose uniform, zipfian, or recencyBiased."
-      );
-    }
+    throw new Error(
+        "Invalid workloadType. Choose uniform, zipfian, recencyBiased, normalNews, trendingNews, breakingNewsExplosion, or multipleBreakingStories."
+    );
+}
 
     requestSequence = generator(workloadOptions);
     selectedWorkload = workloadType;
