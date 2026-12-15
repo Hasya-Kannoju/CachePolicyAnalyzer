@@ -159,7 +159,7 @@ The project uses a modular frontend, backend, and algorithm architecture.
 
 ### Prerequisites
 
-- Node.js (v18+ recommended; tested on Node 22)
+- Node.js 22 recommended
 - npm
 - Git
 
@@ -217,6 +217,88 @@ Each algorithm independently processes the same workload. Its performance is the
 
 This approach ensures that differences in the results are attributable to the cache replacement strategies rather than differences in input workloads.
 
+## Algorithm Selection, Complexity and Trade-offs
+
+FIFO is the naive baseline: it evicts the oldest inserted key even if it was recently reused. LRU uses a hashmap and doubly linked list to move accessed keys to the most-recent end. LFU uses a key hashmap, frequency buckets implemented as doubly linked lists, and a minimum-frequency tracker; ties are resolved by least recent use within the bucket.
+
+| Policy | Time per access | Space | Strength | Limitation |
+|---|---|---|---|---|
+| FIFO | O(1) | O(n) | Simple baseline, low overhead | Ignores recency and frequency |
+| LRU | O(1) | O(n) | Adapts to shifting news interests | Can evict historically popular articles |
+| LFU | O(1) amortized | O(n) | Retains consistently popular articles | Stale high-frequency entries can persist |
+
+Here n is cache capacity; hashmap operations are assumed constant time on average. These bounds exclude workload generation and visualization. Recording snapshots costs O(n) per access for FIFO/LRU; LFU also sorts active frequency buckets (O(n + f log f), where f is the number of active frequencies). Recording all snapshots can require O(Rn) space for R requests.
+
+## Required Benchmarks
+
+The included `algorithms/benchmark.js` uses the existing recency-biased and Zipfian generators and simulator, without changing any cache implementation. Each policy starts with an empty cache and receives the identical generated sequence. FIFO is the baseline. Configuration: 10,000 requests per workload, 500 possible keys, capacity 50, seed 42, recency window 30, reuse probability 0.8, Zipf exponent 1. Visualization is disabled. One warm-up and five measured runs per workload; timings are medians in milliseconds, measured with Node.js v22.16.0 in a hosted Linux environment. Timings vary with hardware and runtime; hit counts are deterministic for this configuration.
+
+### Recency-biased workload
+
+| Policy | Hits | Misses | Hit rate | Miss rate | Evictions | Median time (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| FIFO | 7933 | 2067 | 79.33% | 20.67% | 2017 | 0.822 |
+| LRU | 8186 | 1814 | **81.86%** | 18.14% | 1764 | 1.120 |
+| LFU | 1713 | 8287 | 17.13% | 82.87% | 8237 | 5.618 |
+
+LRU improves hit rate over FIFO by 2.53 percentage points (3.19% relative). LFU struggles as the recent working set changes.
+
+### Zipfian workload
+
+| Policy | Hits | Misses | Hit rate | Miss rate | Evictions | Median time (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| FIFO | 4772 | 5228 | 47.72% | 52.28% | 5178 | 0.948 |
+| LRU | 5369 | 4631 | 53.69% | 46.31% | 4581 | 1.636 |
+| LFU | 6127 | 3873 | **61.27%** | 38.73% | 3823 | 3.332 |
+
+LFU improves hit rate over FIFO by 13.55 percentage points (28.39% relative). Stable popularity rewards frequency tracking. Neither policy wins universally. FIFO is faster in these measured runs, illustrating that hit rate and computation cost are different metrics.
+
+Hit rate = hits / requests × 100; miss rate = misses / requests × 100. Relative improvement = (new hit rate − baseline hit rate) / baseline hit rate × 100.
+
+### Reproduce
+
+From the repository root (no additional dependencies required):
+
+```bash
+node algorithms/benchmark.js
+```
+
+## Application Screenshots
+
+The following screenshots show a separate trending-news simulation with 1,000 requests, capacity 10, 100 distinct articles, seed 42, 10 trending articles and trending probability 0.8. Step recording is enabled, so its timing is not directly comparable to the mandatory benchmarks above.
+
+| Policy | Hits | Misses | Hit rate | Evictions | Time (ms) |
+|---|---:|---:|---:|---:|---:|
+| FIFO | 497 | 503 | 49.70% | 493 | 0.762 |
+| LRU | 561 | 439 | 56.10% | 429 | 1.037 |
+| LFU | 729 | 271 | **72.90%** | 261 | 4.452 |
+
+LFU improves hit rate by 23.20 percentage points over FIFO in this example. This concentrated-demand scenario is not a substitute for the exact Zipfian benchmark.
+
+### Traffic Simulator
+
+![Traffic Simulator](screenshots/traffic-simulator.png)
+
+### Cache Comparison
+
+![Cache Comparison](screenshots/cache-comparison.png)
+
+### Analytics Dashboard
+
+![Analytics Dashboard](screenshots/analytics-dashboard.png)
+
+### Cache Visualizer
+
+![Cache Visualizer](screenshots/cache-visualizer.png)
+
+### Recommendation
+
+![Recommendation](screenshots/recommendation.png)
+
+## Deployment and Verification
+
+The screenshots demonstrate a connected backend and working simulation UI. A public deployment URL has not been supplied. For deployment, host the Node backend with the repository algorithm modules available, set the frontend `VITE_API_BASE_URL` to the deployed backend URL, build the frontend with `npm run build` and publish `frontend/dist` with SPA routing support. Verify `/api/health` and run a simulation after deployment. The repository includes automated tests; the full dependency-based test suites and production build have not been independently verified in this benchmark run. Incremental Git history must be checked on GitHub; a source ZIP does not establish it.
+
 ## Expected Outcomes
 
 The project demonstrates that no single cache replacement algorithm necessarily performs best under every traffic condition.
@@ -233,7 +315,7 @@ Different request patterns influence cache efficiency differently. By comparing 
 ## Future Enhancements
 
 - Integration with live news data sources.
-- Configurable cache capacity and workload parameters.
+- Additional workload controls and direct UI selection of the mandatory benchmark patterns.
 - More advanced traffic models with time-dependent trends.
 - Support for additional cache replacement algorithms.
 - Historical simulation storage and comparison.
