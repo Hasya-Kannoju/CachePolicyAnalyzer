@@ -3,12 +3,17 @@ const { createSimulation } = require("../services/simulationService");
 const {
     generateNewsWorkload
 } = require("../services/newsWorkloadGenerator");
+const { createHttpError } = require("../utils/httpError");
 
 /**
  * Handle cache simulation requests.
  */
 const runCacheSimulation = (req, res, next) => {
     try {
+        if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
+            throw createHttpError(400, "Request body must be a JSON object.");
+        }
+
         const {
             capacity,
             policies,
@@ -25,7 +30,8 @@ const runCacheSimulation = (req, res, next) => {
         // News traffic simulation
         if (scenario !== undefined) {
             if (requests !== undefined || workloadType !== undefined) {
-                throw new Error(
+                throw createHttpError(
+                    400,
                     "Provide either a news scenario, custom requests, or an existing workloadType."
                 );
             }

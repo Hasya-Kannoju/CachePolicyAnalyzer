@@ -31,26 +31,35 @@ class CacheService {
 
    
     async getOrLoad(key, loader) {
-        const result = this.cache.access(key);
+        if (this.values.has(key)) {
+            const result = this.cache.access(key);
 
-        
-        if (result.evicted !== null) {
-            this.values.delete(result.evicted);
+            if (result.evicted !== null) {
+                this.values.delete(result.evicted);
+            }
+
+            if (result.status === "HIT") {
+                return {
+                    data: this.values.get(key),
+                    cacheStatus: "HIT"
+                };
+            }
         }
 
-       
-        if (
-            result.status === "HIT" &&
-            this.values.has(key)
-        ) {
+        const data = await loader();
+
+        if (data === null || data === undefined) {
             return {
-                data: this.values.get(key),
-                cacheStatus: "HIT"
+                data,
+                cacheStatus: "MISS"
             };
         }
 
-       
-        const data = await loader();
+        const result = this.cache.access(key);
+
+        if (result.evicted !== null) {
+            this.values.delete(result.evicted);
+        }
 
         this.values.set(key, data);
 
