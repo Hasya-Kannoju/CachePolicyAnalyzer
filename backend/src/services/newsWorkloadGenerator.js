@@ -1,9 +1,11 @@
 const newsArticles = require("../data/newsArticles");
 const { createHttpError } = require("../utils/httpError");
+const { createRng } = require("../../../algorithms/workloads/prng");
+const { LIMITS } = require("../utils/limits");
 
 // Generate a random article ID from a list.
-const randomArticle = (articles) => {
-    const index = Math.floor(Math.random() * articles.length);
+const randomArticle = (articles, random) => {
+    const index = Math.floor(random() * articles.length);
     return articles[index].id;
 };
 
@@ -15,11 +17,25 @@ const generateNewsWorkload = (options = {}) => {
 
     const {
         scenario = "normal",
-        requestCount = 1000
+        requestCount = 1000,
+        seed = 42
     } = options;
+
+    if (!Number.isInteger(seed)) {
+        throw createHttpError(400, "seed must be an integer.");
+    }
+
+    const random = createRng(seed);
 
     if (!Number.isInteger(requestCount) || requestCount <= 0) {
         throw createHttpError(400, "requestCount must be a positive integer.");
+    }
+
+    if (requestCount > LIMITS.MAX_REQUESTS) {
+        throw createHttpError(
+            400,
+            `requestCount must be at most ${LIMITS.MAX_REQUESTS}.`
+        );
     }
 
     if (!["normal", "trending", "breakingNews"].includes(scenario)) {
@@ -48,29 +64,29 @@ const generateNewsWorkload = (options = {}) => {
 
         // Scenario 1: Normal traffic
         if (scenario === "normal") {
-            selectedArticle = randomArticle(newsArticles);
+            selectedArticle = randomArticle(newsArticles, random);
         }
 
         // Scenario 2: Trending news
         else if (scenario === "trending") {
             // 70% requests target high-priority articles.
-            if (Math.random() < 0.7) {
-                selectedArticle = randomArticle(highPriority);
+            if (random() < 0.7) {
+                selectedArticle = randomArticle(highPriority, random);
             } else {
-                selectedArticle = randomArticle(newsArticles);
+                selectedArticle = randomArticle(newsArticles, random);
             }
         }
 
         // Scenario 3: Breaking news traffic
         else if (scenario === "breakingNews") {
             // 85% requests target high-priority articles.
-            if (Math.random() < 0.85) {
-                selectedArticle = randomArticle(highPriority);
+            if (random() < 0.85) {
+                selectedArticle = randomArticle(highPriority, random);
             } else {
                 selectedArticle = randomArticle([
                     ...mediumPriority,
                     ...lowPriority
-                ]);
+                ], random);
             }
         }
 

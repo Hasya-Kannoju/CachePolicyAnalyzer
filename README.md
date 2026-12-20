@@ -109,15 +109,17 @@ It also identifies the best-performing algorithm based on the selected scenario 
 The application consists of three primary layers:
 
 1. **Frontend Layer**
-   - Provides the user interface.
-   - Allows users to select simulation scenarios.
-   - Displays cache operations and simulation results.
-   - Presents comparative performance visualizations.
+   - Provides the user interface (Lab, Simulator, Replay, Results, News desk).
+   - Lets users choose a traffic pattern and settings, with a live preview of the traffic shape.
+   - Replays every request side by side for LRU, LFU and FIFO, with play, pause, scrub and speed control.
+   - Compares policies with cards, a sortable table, CSV export, a hit-rate timeline and a verdict.
+   - Supports light and dark themes and works on mobile.
 
 2. **Backend Layer**
-   - Handles simulation requests.
+   - Handles simulation requests and validates them against size limits.
    - Manages communication between the frontend and algorithm modules.
-   - Processes simulation inputs and returns results.
+   - Serves news through a real LRU cache so hits and misses are genuine.
+   - Keeps the most recent runs so a replay can be restored after a page reload.
 
 3. **Algorithm Layer**
    - Implements LRU, LFU, and FIFO.
@@ -141,7 +143,7 @@ The project uses a modular frontend, backend, and algorithm architecture.
 
 | Component | Technology |
 |---|---|
-| Frontend | React 18, Vite, React Router, Recharts |
+| Frontend | React 18, Vite, React Router, Recharts (loaded on demand) |
 | Backend | Express.js 5 (Node.js), in-memory news store and LRU cache service |
 | Algorithm Implementation | JavaScript (CommonJS) |
 | Testing | Jest (`algorithms`), Node test runner (`backend`), Vitest (`frontend`) |
@@ -151,9 +153,12 @@ The project uses a modular frontend, backend, and algorithm architecture.
 
 - `GET /api/health` — API health check.
 - `GET /api/news` — List sample breaking news articles (cached via `CacheService`).
-- `GET /api/news/search?keyword=...` — Keyword search across article title, description, category, and source.
+- `GET /api/news/search?keyword=...` — Keyword search across article title, description, category, and source. Searches use their own small cache so they cannot evict articles.
 - `GET /api/news/:id` — Fetch an individual news article by ID.
-- `POST /api/simulations` — Run `LRU`, `LFU`, and `FIFO` simulations over a news `workloadType` (`normalNews`, `trendingNews`, `breakingNewsExplosion`, `multipleBreakingStories`), `scenario` (`normal`, `trending`, `breakingNews`), legacy workloads (`uniform`, `zipfian`, `recencyBiased`), or custom `requests`.
+- `POST /api/simulations` — Run `LRU`, `LFU`, and `FIFO` simulations over a news `workloadType` (`normalNews`, `trendingNews`, `breakingNewsExplosion`, `multipleBreakingStories`), `scenario` (`normal`, `trending`, `breakingNews`, optionally with a `seed`), legacy workloads (`uniform`, `zipfian`, `recencyBiased`), or custom `requests`. The response includes a `comparison` against FIFO and, when steps are recorded, a `runId`.
+- `GET /api/simulations/:id` — Fetch a recent run recorded with steps (the last ten are kept in memory).
+
+Requests are limited to 20,000 requests per simulation, a cache capacity of 100,000, and a step-recording size of requests × cache size ≤ 1,000,000. Oversized requests get HTTP 400. Full details are in [docs/api-documentation.md](docs/api-documentation.md); the design is described in [docs/architecture.md](docs/architecture.md) and [docs/algorithm-explanation.md](docs/algorithm-explanation.md).
 
 ## Getting Started
 
@@ -180,7 +185,7 @@ cd ../frontend && npm install
 
 ### Running the Application
 
-Start the backend API server (default `http://localhost:5000`):
+Start the backend API server (default `http://localhost:5000`). Optionally copy `backend/.env.example` to `backend/.env` to change the port or restrict CORS:
 
 ```bash
 cd backend
@@ -265,7 +270,7 @@ node algorithms/benchmark.js
 
 ## Application Screenshots
 
-The following screenshots show a separate trending-news simulation with 1,000 requests, capacity 10, 100 distinct articles, seed 42, 10 trending articles and trending probability 0.8. Step recording is enabled, so its timing is not directly comparable to the mandatory benchmarks above.
+The following screenshots show a separate trending-news simulation with 1,000 requests, capacity 10, 100 distinct articles, seed 42, 10 trending articles and trending probability 0.8, captured from the current interface running against the real backend. Step recording is enabled, so its timing is not directly comparable to the mandatory benchmarks above.
 
 | Policy | Hits | Misses | Hit rate | Evictions | Time (ms) |
 |---|---:|---:|---:|---:|---:|
@@ -287,7 +292,7 @@ LFU improves hit rate by 23.20 percentage points over FIFO in this example. This
 
 ![Analytics Dashboard](screenshots/analytics-dashboard.png)
 
-### Cache Visualizer
+### Cache Visualizer (replay, shown partway through the run)
 
 ![Cache Visualizer](screenshots/cache-visualizer.png)
 
@@ -315,11 +320,11 @@ Different request patterns influence cache efficiency differently. By comparing 
 ## Future Enhancements
 
 - Integration with live news data sources.
-- Additional workload controls and direct UI selection of the mandatory benchmark patterns.
+- Direct UI selection of the mandatory benchmark patterns (Zipfian and recency-biased).
+- Durable storage of runs (they are currently kept in memory and lost on a server restart).
 - More advanced traffic models with time-dependent trends.
 - Support for additional cache replacement algorithms.
-- Historical simulation storage and comparison.
-- Advanced performance analytics and visualization.
+- Side-by-side comparison of two saved runs.
 
 ## Conclusion
 

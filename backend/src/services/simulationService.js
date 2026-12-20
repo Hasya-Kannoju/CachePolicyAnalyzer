@@ -1,7 +1,8 @@
 
-const { runSimulation } = require("../../../algorithms");
+const { runSimulation, compareToBaseline } = require("../../../algorithms");
 const workloads = require("../../../algorithms/workloads");
 const { createHttpError } = require("../utils/httpError");
+const { LIMITS } = require("../utils/limits");
 
 /**
  * Execute a synchronous workload/simulator call and map TypeError/RangeError validation failures to HTTP 400.
@@ -16,6 +17,34 @@ function runWithValidationErrors(fn) {
       error.statusCode = 400;
     }
     throw error;
+  }
+}
+
+function assertWithinLimits({ capacity, requestCount, includeSteps }) {
+  if (requestCount > LIMITS.MAX_REQUESTS) {
+    throw createHttpError(
+      400,
+      `A simulation can contain at most ${LIMITS.MAX_REQUESTS} requests.`
+    );
+  }
+
+  if (Number.isInteger(capacity) && capacity > LIMITS.MAX_CAPACITY) {
+    throw createHttpError(
+      400,
+      `Cache capacity must be at most ${LIMITS.MAX_CAPACITY}.`
+    );
+  }
+
+  // Each recorded step holds a snapshot of the cache, so cost grows with requests x cache size.
+  if (includeSteps && Number.isInteger(capacity) && capacity > 0) {
+    const cells = requestCount * Math.min(capacity, requestCount);
+    if (cells > LIMITS.MAX_STEP_CELLS) {
+      throw createHttpError(
+        400,
+        "Recording steps for this many requests and this cache size is too large. " +
+          "Turn step recording off or reduce the requests or capacity."
+      );
+    }
   }
 }
 
@@ -48,6 +77,9 @@ function createSimulation(options) {
       );
     }
 
+    // Checked before any work is done.
+    assertWithinLimits({ capacity, requestCount: requests.length, includeSteps });
+
     requestSequence = requests;
     selectedWorkload = "custom";
   }
@@ -67,6 +99,11 @@ function createSimulation(options) {
       );
     }
 
+    // Reject oversized requests before the generator allocates anything.
+    const asked = workloadOptions && workloadOptions.requests;
+    const expected = typeof asked === "number" ? asked : workloads.DEFAULTS.requests;
+    assertWithinLimits({ capacity, requestCount: expected, includeSteps });
+
     requestSequence = runWithValidationErrors(() => generator(workloadOptions));
     selectedWorkload = workloadType;
   }
@@ -81,8 +118,11 @@ function createSimulation(options) {
     })
   );
 
+  const comparison = compareToBaseline(result.results);
+
   return {
     ...result,
+    ...(comparison ? { comparison } : {}),
     workload: {
       type: selectedWorkload,
       requestCount: requestSequence.length,

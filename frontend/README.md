@@ -1,39 +1,54 @@
-# NEWSWIRE — Cache Policy Analyzer Frontend
+# Newswire cache lab (frontend)
 
-A responsive editorial-style breaking news frontend and cache policy simulation laboratory built with React and Vite.
+A React + Vite interface for the Cache Policy Analyzer. It sends one stream of article requests through LRU, LFU and FIFO (via the backend) and lets you replay, compare and explain the results.
 
-- **Overview (`/`)**: Displays sample demonstration news cards (`src/data/demoNews.js`) and a snapshot of locally saved simulations (`localStorage`).
-- **News Desk (`/articles`, `/article/:id`)**: Fetches live news articles, keyword search results, and article details from the backend `/api/news` endpoints.
-- **Traffic Simulator & Lab (`/simulator`, `/comparison`, `/analytics`, `/visualizer`, `/recommendation`)**: Submits workloads to the backend simulation engine and visualizes `FIFO`, `LRU`, and `LFU` performance side by side.
+## Pages
 
-## Requirements
-- Node.js 18+ (Node 20+ LTS recommended)
-- CachePolicyAnalyzer backend running on port `5000` (no external database required)
+| Route | What it does |
+|---|---|
+| `/` Lab | Start a race in two clicks: pick a traffic pattern, set the cache size, go. Explains each policy. |
+| `/simulator` | Full control: pattern, capacity, requests, seed, surge window. A schematic previews the traffic shape as you change settings. Custom sequences can be filled from the news desk's own article keys. Limits match the backend's. |
+| `/visualizer` Replay | The three caches side by side, driven by the backend's recorded steps. Play, pause, scrub, change speed, hover an article to follow it across caches. Space plays or pauses, arrow keys step. |
+| `/comparison`, `/analytics`, `/recommendation` Results | Policy cards, sortable table with CSV export, hit rate over the whole run, saved runs with "reuse settings", and a verdict. |
+| `/articles`, `/article/:id` News desk | Live stories from the backend. "Request again" shows the server cache turning a miss into a hit. |
+
+No cache policy is reimplemented in the browser. Running totals in the replay are derived from the HIT/MISS steps the backend returns.
 
 ## Setup
+
 ```bash
 npm install
-copy .env.example .env
-npm run dev
+cp .env.example .env     # set VITE_API_BASE_URL if the backend is not on :5000
+npm run dev              # http://localhost:5173
 ```
-Open `http://localhost:5173`.
 
-## Backend Endpoints Used
-- `GET /api/health`
-- `GET /api/news`
-- `GET /api/news/search?keyword=...`
-- `GET /api/news/:id`
-- `POST /api/simulations`
-
-Set `VITE_API_BASE_URL` in `.env` if your backend runs on another URL.
-
-## Workloads
-The backend simulation service imports workload generators from `algorithms/workloads`: `normalNews`, `trendingNews`, `breakingNewsExplosion`, `multipleBreakingStories`, plus `uniform`, `zipfian`, and `recencyBiased`. NEWSWIRE exposes the four news-specific workload types and custom request sequences. Burst validation is enforced in the UI and validated by the backend (returning HTTP `400` for invalid inputs).
+The backend must be running (`cd ../backend && npm run dev`). The header shows API status and a banner appears if it can't be reached.
 
 ## Scripts
+
 ```bash
 npm run dev
 npm run build
-npm run test
+npm test
 npm run test:coverage
 ```
+
+## Structure
+
+```
+src/
+  App.jsx               routes (results views load on demand)
+  components/           Shell (nav, theme, API status), WorkloadPreview, shared UI
+  pages/                Lab, Simulator, Replay, Results, Articles
+  lib/                  policies (names, colours, copy), workloads (validation, payloads), series (replay maths)
+  context/              latest run in memory, summaries saved to localStorage
+  services/             axios client, news endpoints
+  styles/global.css     design tokens and all styles
+```
+
+## Design notes
+
+- Each policy keeps one colour everywhere (LRU blue, LFU amber, FIFO violet). Green and red are reserved for hit and miss.
+- Light and dark themes follow the system setting and can be toggled in the header.
+- Saved runs keep summary numbers only, so browser storage never fills up. After a reload the replay is fetched again from the backend by its run ID (the backend keeps the last ten in memory).
+- Animations respect `prefers-reduced-motion`.

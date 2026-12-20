@@ -4,6 +4,7 @@ const FIFOCache = require('./policies/fifo');
 const { ListNode, DoublyLinkedList } = require('./structures/doublyLinkedList');
 const Queue = require('./structures/queue');
 const { runSimulation } = require('../simulator/cacheSimulator');
+const { compareToBaseline, rankByHitRate } = require('./metrics/statistics');
 
 module.exports = {
   LRUCache,
@@ -13,4 +14,6 @@ module.exports = {
   DoublyLinkedList,
   Queue,
   runSimulation,
+  compareToBaseline,
+  rankByHitRate,
 };

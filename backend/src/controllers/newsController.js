@@ -6,6 +6,10 @@ const {
 } = require("../services/newsSearchService");
 
 const cacheService = require("../services/cacheService");
+const { LIMITS } = require("../utils/limits");
+
+// Searches get their own small cache so arbitrary keywords cannot push articles out of the main one.
+const searchCache = new cacheService.CacheService(20, "LRU");
 
 // Get all news articles
 const fetchAllNews = async (req, res) => {
@@ -36,26 +40,33 @@ const searchNewsArticles = async (req, res) => {
     try {
         const { keyword } = req.query;
 
-        if (!keyword || !keyword.trim()) {
+        if (typeof keyword !== "string" || !keyword.trim()) {
             return res.status(400).json({
                 success: false,
                 message: "Please provide a search keyword"
             });
         }
 
-       const searchTerm = keyword.trim().toLowerCase();
+        const searchTerm = keyword.trim().toLowerCase();
 
-       const result = await cacheService.getOrLoad(
-              `news:search:${searchTerm}`,
-              async () => searchNews(searchTerm)
-);
+        if (searchTerm.length > LIMITS.MAX_SEARCH_LENGTH) {
+            return res.status(400).json({
+                success: false,
+                message: `Search keyword must be at most ${LIMITS.MAX_SEARCH_LENGTH} characters`
+            });
+        }
+
+        const result = await searchCache.getOrLoad(
+            `news:search:${searchTerm}`,
+            async () => searchNews(searchTerm)
+        );
 
         res.status(200).json({
             success: true,
             searchTerm: searchTerm,
             totalResults: result.data.length,
             cacheStatus: result.cacheStatus,
-            cacheStats: cacheService.getStats(),
+            cacheStats: searchCache.getStats(),
             data: result.data
         });
     } catch (error) {

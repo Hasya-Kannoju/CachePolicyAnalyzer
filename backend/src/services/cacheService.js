@@ -16,9 +16,9 @@ const DEFAULT_CAPACITY = 100;
 const DEFAULT_POLICY = "LRU";
 
 class CacheService {
-    constructor() {
-        this.policyName = DEFAULT_POLICY;
-        this.capacity = DEFAULT_CAPACITY;
+    constructor(capacity = DEFAULT_CAPACITY, policyName = DEFAULT_POLICY) {
+        this.policyName = policyName;
+        this.capacity = capacity;
 
         this.cache = new POLICIES[this.policyName](
             this.capacity,
@@ -117,3 +117,4 @@ class CacheService {
 
 
 module.exports = new CacheService();
+module.exports.CacheService = CacheService;
